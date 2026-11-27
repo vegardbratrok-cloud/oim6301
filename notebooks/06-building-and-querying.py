@@ -426,6 +426,60 @@ def _(mo):
     return
 
 
+@app.cell
+def _(ask):
+    ask("""
+    SELECT c.name AS county,
+           t.town_count,
+           c.towns,
+           t.town_count = c.towns AS agrees
+    FROM counties c
+    LEFT JOIN (
+        SELECT county, count(*) AS town_count
+        FROM towns
+        GROUP BY county
+    ) t ON t.county = c.name
+    ORDER BY t.town_count DESC
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    ask("""
+    SELECT
+        (SELECT sum(town_count)
+         FROM (SELECT county, count(*) AS town_count FROM towns GROUP BY county)) AS sum_of_counts,
+        (SELECT count(*) FROM towns) AS rows_in_towns
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    GROUP BY county puts each row of towns into exactly one group, because each town has one county. Adding up the group counts therefore counts every row once, with none missed or counted twice, so the total equals count(*) from towns.
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    ask("""
+    SELECT county,
+           sum(population) AS total_pop,
+           sum(CASE WHEN average_single_family_bill_dollars > 10000
+                    THEN population ELSE 0 END) AS pop_over_10k,
+           round(100 * sum(CASE WHEN average_single_family_bill_dollars > 10000
+                                THEN population ELSE 0 END)
+                 / sum(population), 1) AS pct_over_10k
+    FROM towns
+    GROUP BY county
+    ORDER BY pct_over_10k DESC
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
